@@ -1,8 +1,12 @@
+import crypto from "crypto";
+import fs from "fs/promises";
+import path from "path";
+
 import {
   Action,
   ActionPanel,
-  Cache,
   Color,
+  environment,
   Icon,
   LocalStorage,
   open,
@@ -46,36 +50,91 @@ const UNDO_WINDOW = 15 * 60_000;
 const CHANGED_KEY = "widget-tasks-changed";
 
 /**
- * How long the cards reuse one Todoist answer: long enough for the cards that start together when Raycast opens to
- * share one request, short enough that each opening shows Todoist's current tasks. Each answer holds only the tasks
- * a card can show, and changes made from a card clear it at once.
+ * How long the cards reuse one Todoist answer. Cards that ask at the same moment share one request (see `shared`), so
+ * this only covers a card that starts just after the others' answer arrived; every opening and check asks again.
  */
-const SHARED_MAX_AGE = 10_000;
+const SHARED_MAX_AGE = 1_000;
+/**
+ * How often a visible card checks Todoist. Raycast keeps a hidden card's widget running for five seconds and doesn't
+ * say when the card is shown again, so a quick reopen shows tasks up to this old.
+ */
+const POLL_INTERVAL = 10_000;
+/**
+ * How long cards wait for another card's request before asking Todoist themselves, such as when Raycast stopped that
+ * card before its answer arrived.
+ */
+const LOCK_TIMEOUT = 5_000;
 /** Today's and overdue tasks, as in Todoist's Today view, leaving out tasks assigned to others. */
 export const TODAY_QUERY = "(today | overdue | deadline before: tomorrow) & !assigned to: others";
-const cache = new Cache({ namespace: "widgets" });
+/**
+ * Where the cards share their Todoist answers, one file per request. Raycast's `Cache` reads its list of keys only
+ * when a card starts, so a card wouldn't see the answers other cards store under new keys; files are read fresh.
+ */
+const sharedDir = path.join(environment.supportPath, "widget-answers");
 
 function httpStatus(error: unknown) {
   return axios.isAxiosError(error) ? error.response?.status : undefined;
 }
 
+async function readAnswer<T>(file: string) {
+  try {
+    return JSON.parse(await fs.readFile(file, "utf8")) as { at: number; value: T };
+  } catch {
+    return undefined;
+  }
+}
+
+/** Creating a directory fails when it already exists, so only one card at a time gets the lock. */
+const tryLock = (lock: string) =>
+  fs.mkdir(lock).then(
+    () => true,
+    () => false,
+  );
+
 /**
- * Runs `load` at most once per `maxAge` for all visible cards. When Todoist rate-limits the request, fails, or
- * can't be reached, the last result stays on the cards instead of an error.
+ * Runs `load` at most once per `maxAge` for all visible cards. The cards start together when Raycast opens and then
+ * check Todoist together, so one card asks while the others wait for its answer. When Todoist rate-limits the
+ * request, fails, or can't be reached, the last result stays on the cards instead of an error.
  */
 async function shared<T>(key: string, load: () => Promise<T>, maxAge = SHARED_MAX_AGE): Promise<T> {
-  const cached = cache.get(key);
-  const last = cached ? (JSON.parse(cached) as { at: number; value: T }) : undefined;
+  const file = path.join(sharedDir, crypto.createHash("sha1").update(key).digest("hex"));
+  const last = await readAnswer<T>(file);
   if (last && Date.now() - last.at < maxAge) return last.value;
 
+  const lock = `${file}.lock`;
+  await fs.mkdir(sharedDir, { recursive: true });
+  let locked = await tryLock(lock);
+  if (!locked) {
+    // Wait for the request in flight, and take only its answer, never an older one.
+    const since = Math.floor((await fs.stat(lock).catch(() => undefined))?.mtimeMs ?? 0);
+    while (Date.now() - since < LOCK_TIMEOUT) {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      // The answer is saved before the lock goes, so read it after checking the lock.
+      const held = await fs.stat(lock).then(
+        () => true,
+        () => false,
+      );
+      const answer = await readAnswer<T>(file);
+      if (answer && answer.at >= since) return answer.value;
+      if (!held) break;
+    }
+    // Its request failed, or the card that took the lock stopped before it finished.
+    await fs.rm(lock, { recursive: true, force: true });
+    locked = await tryLock(lock);
+  }
+
   try {
+    const at = Date.now();
     const value = await load();
-    cache.set(key, JSON.stringify({ at: Date.now(), value }));
+    await fs.mkdir(sharedDir, { recursive: true });
+    await fs.writeFile(file, JSON.stringify({ at, value }));
     return value;
   } catch (error) {
     const status = httpStatus(error);
     if (last && (!status || status === 429 || status >= 500)) return last.value;
     throw error;
+  } finally {
+    if (locked) await fs.rm(lock, { recursive: true, force: true });
   }
 }
 
@@ -155,10 +214,15 @@ async function loadTasks(scope: "today" | "any", query: string): Promise<WidgetD
     const tasks = await shared(`tasks:${fullQuery}`, () => filterTasks(fullQuery));
     if (!tasks) return { signedIn: true, tasks: [], invalidQuery: true, canUndo };
     // Open subtasks name their parents, which get the ⁺ mark like tasks with a description or comments.
-    const parents = await shared("parents", async () => {
-      const subtasks = (await filterTasks("subtask")) ?? [];
-      return [...new Set(subtasks.map((t) => t.parent_id))];
-    });
+    // The ⁺ mark may lag a minute behind, which saves a request on most checks.
+    const parents = await shared(
+      "parents",
+      async () => {
+        const subtasks = (await filterTasks("subtask")) ?? [];
+        return [...new Set(subtasks.map((t) => t.parent_id))];
+      },
+      60_000,
+    );
     const withChildren = new Set(parents);
 
     return {
@@ -195,9 +259,7 @@ export function useWidgetTasks(scope: "today" | "any", query: string) {
   const seen = useRef<string | undefined>(undefined);
 
   useEffect(() => {
-    // Raycast may reuse a widget that was hidden moments ago without starting it again, so a card can't tell it was
-    // reopened. Checking often keeps it current; `shared` turns this into at most one request per 10 seconds.
-    const fromTodoist = setInterval(revalidate, 15_000);
+    const fromTodoist = setInterval(revalidate, POLL_INTERVAL);
     // Local storage is shared by the extension's widgets, so a cheap local check catches changes made in another card.
     const fromOtherCards = setInterval(async () => {
       const changed = (await LocalStorage.getItem<string>(CHANGED_KEY)) ?? "";
@@ -214,7 +276,7 @@ export function useWidgetTasks(scope: "today" | "any", query: string) {
   const refresh = useCallback(async () => {
     const changed = String(Date.now());
     seen.current = changed;
-    cache.clear();
+    await fs.rm(sharedDir, { recursive: true, force: true });
     await LocalStorage.setItem(CHANGED_KEY, changed);
     revalidate();
   }, [revalidate]);
