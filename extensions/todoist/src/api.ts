@@ -275,6 +275,8 @@ export type Task = {
   assigned_by_uid: string;
   responsible_uid: string | null;
   checked: boolean;
+  /** The number of comments, from the sync API. */
+  note_count?: number;
   is_deleted: boolean;
   sync_id: string | null;
   completed_at: string | null;

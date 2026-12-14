@@ -1,5 +1,13 @@
 # Todoist Changelog
 
+## [Widgets] - {PR_MERGE_DATE}
+
+- New Next Task widget for Root Search: your highest-priority task due today or overdue, alone on the card. Click it to open it in Todoist.
+- New Today by Priority widget: today's and overdue tasks, highest priority first. Click a task to open it in Todoist.
+- New Filtered Tasks widget: the same list for any Todoist filter you enter.
+- Next Task and Today by Priority can be narrowed with Only Show, such as #Work.
+- Requires Raycast 2.16 or later.
+
 ## [Fix out-of-memory crash when scrolling tasks] - 2026-09-28
 
 - Fix "Command Out of Memory" when moving quickly through task lists: selecting a task no longer re-reads and parses the whole cached Todoist data or lists every installed application.

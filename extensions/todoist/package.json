@@ -33,7 +33,8 @@
     "jakoss",
     "yashpatel21",
     "alexi.build",
-    "0xdhrv"
+    "0xdhrv",
+    "felixkaiser"
   ],
   "platforms": [
     "macOS",
@@ -284,6 +285,56 @@
       "description": "When a task is chosen as the focused one, you can open it directly using this command.",
       "mode": "no-view",
       "disabledByDefault": true
+    }
+  ],
+  "widgets": [
+    {
+      "name": "next-task",
+      "title": "Next Task",
+      "description": "Your highest-priority task due today or overdue. Click to open it in Todoist.",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "onlyShow",
+          "type": "textfield",
+          "required": false,
+          "title": "Only Show",
+          "placeholder": "#Work",
+          "description": "Narrows today's and overdue tasks with Todoist filter syntax. Examples: #Work, #Work | #Home, @deep-work, p1 | p2, !#Errands. Leave empty for the whole Today view."
+        }
+      ]
+    },
+    {
+      "name": "today-by-priority",
+      "title": "Today by Priority",
+      "description": "Today's and overdue tasks, highest priority first. Click a task to open it in Todoist.",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "onlyShow",
+          "type": "textfield",
+          "required": false,
+          "title": "Only Show",
+          "placeholder": "#Work",
+          "description": "Narrows today's and overdue tasks with Todoist filter syntax. Examples: #Work, #Work | #Home, @deep-work, p1 | p2, !#Errands. Leave empty for the whole Today view."
+        }
+      ]
+    },
+    {
+      "name": "filtered-tasks",
+      "title": "Filtered Tasks",
+      "description": "Tasks from your own Todoist filter, highest priority first. Click a task to open it in Todoist.",
+      "interval": "10m",
+      "preferences": [
+        {
+          "name": "filterQuery",
+          "type": "textfield",
+          "required": true,
+          "title": "Filter Query",
+          "placeholder": "#Work & !@waiting",
+          "description": "One Todoist filter, without commas, such as 7 days & p1, assigned to: me, or #Work & !@waiting."
+        }
+      ]
     }
   ],
   "tools": [
@@ -678,7 +729,7 @@
     }
   ],
   "dependencies": {
-    "@raycast/api": "^2.5.0",
+    "@raycast/api": "^2.16.2",
     "@raycast/utils": "^2.2.6",
     "axios": "^1.17.0",
     "chrono-node": "^2.9.1",
@@ -692,8 +743,8 @@
     "@raycast/eslint-config": "^2.1.1",
     "@types/lodash": "^4.17.24",
     "@types/mime": "^4.0.0",
-    "@types/node": "^25.9.2",
-    "@types/react": "^19.2.17",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
     "@types/remove-markdown": "^0.3.4",
     "eslint": "^10.4.1",
     "prettier": "^3.8.4",
