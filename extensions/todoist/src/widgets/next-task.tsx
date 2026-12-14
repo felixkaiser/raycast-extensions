@@ -54,7 +54,7 @@ export default function NextTask() {
     );
   } else if (data?.invalidQuery) {
     title = "Invalid filter query";
-    subtitle = "Fix it in Configure Widget";
+    subtitle = "Fix it in the extension settings";
     actions = (
       <ActionPanel>
         <FixQueryAction />

@@ -300,7 +300,7 @@
           "required": false,
           "title": "Only Show",
           "placeholder": "#Work",
-          "description": "Narrows today's and overdue tasks with Todoist filter syntax. Examples: #Work, #Work | #Home, @deep-work, p1 | p2, !#Errands. Leave empty for the whole Today view."
+          "description": "A Todoist filter, such as #Work, @deep-work or p1 | p2. Leave empty for all of Today."
         }
       ]
     },
@@ -316,7 +316,7 @@
           "required": false,
           "title": "Only Show",
           "placeholder": "#Work",
-          "description": "Narrows today's and overdue tasks with Todoist filter syntax. Examples: #Work, #Work | #Home, @deep-work, p1 | p2, !#Errands. Leave empty for the whole Today view."
+          "description": "A Todoist filter, such as #Work, @deep-work or p1 | p2. Leave empty for all of Today."
         }
       ]
     },
@@ -332,7 +332,7 @@
           "required": true,
           "title": "Filter Query",
           "placeholder": "#Work & !@waiting",
-          "description": "One Todoist filter, without commas, such as 7 days & p1, assigned to: me, or #Work & !@waiting."
+          "description": "A Todoist filter, such as 7 days & p1 or #Work & !@waiting."
         }
       ]
     }

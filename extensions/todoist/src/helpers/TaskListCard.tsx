@@ -46,7 +46,7 @@ export function TaskListCard({
       </ActionPanel>
     );
   } else if (data?.invalidQuery) {
-    emptyState = <Widget.EmptyState title="Invalid filter query" subtitle="Fix it in Configure Widget" />;
+    emptyState = <Widget.EmptyState title="Invalid filter query" subtitle="Fix it in the extension settings" />;
     actions = (
       <ActionPanel>
         <FixQueryAction />

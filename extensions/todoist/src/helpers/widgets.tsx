@@ -6,7 +6,6 @@ import {
   Icon,
   LocalStorage,
   open,
-  openCommandPreferences,
   openExtensionPreferences,
   Widget,
 } from "@raycast/api";
@@ -47,10 +46,11 @@ const UNDO_WINDOW = 15 * 60_000;
 const CHANGED_KEY = "widget-tasks-changed";
 
 /**
- * How long the visible cards reuse one Todoist answer, so opening Raycast often costs at most one request a minute
- * per card. Each answer holds only the tasks a card can show. Changes made from a card clear it at once.
+ * How long the cards reuse one Todoist answer: long enough for the cards that start together when Raycast opens to
+ * share one request, short enough that each opening shows Todoist's current tasks. Each answer holds only the tasks
+ * a card can show, and changes made from a card clear it at once.
  */
-const SHARED_MAX_AGE = 60_000;
+const SHARED_MAX_AGE = 10_000;
 /** Today's and overdue tasks, as in Todoist's Today view, leaving out tasks assigned to others. */
 const TODAY_QUERY = "(today | overdue | deadline before: tomorrow) & !assigned to: others";
 const cache = new Cache({ namespace: "widgets" });
@@ -60,17 +60,14 @@ function httpStatus(error: unknown) {
 }
 
 /**
- * Runs `load` at most once per `maxAge` for all visible cards. While another card is loading, or when Todoist
- * rate-limits the request, fails, or can't be reached, the last result stays on the cards instead of an error.
+ * Runs `load` at most once per `maxAge` for all visible cards. When Todoist rate-limits the request, fails, or
+ * can't be reached, the last result stays on the cards instead of an error.
  */
 async function shared<T>(key: string, load: () => Promise<T>, maxAge = SHARED_MAX_AGE): Promise<T> {
-  const pendingKey = `${key}:pending`;
   const cached = cache.get(key);
   const last = cached ? (JSON.parse(cached) as { at: number; value: T }) : undefined;
   if (last && Date.now() - last.at < maxAge) return last.value;
-  if (last && Date.now() - Number(cache.get(pendingKey) ?? 0) < 15_000) return last.value;
 
-  cache.set(pendingKey, String(Date.now()));
   try {
     const value = await load();
     cache.set(key, JSON.stringify({ at: Date.now(), value }));
@@ -79,8 +76,6 @@ async function shared<T>(key: string, load: () => Promise<T>, maxAge = SHARED_MA
     const status = httpStatus(error);
     if (last && (!status || status === 429 || status >= 500)) return last.value;
     throw error;
-  } finally {
-    cache.remove(pendingKey);
   }
 }
 
@@ -200,8 +195,9 @@ export function useWidgetTasks(scope: "today" | "any", query: string) {
   const seen = useRef<string | undefined>(undefined);
 
   useEffect(() => {
-    // While the card is visible, pick up changes made in Todoist. `shared` lets the cards share each answer.
-    const fromTodoist = setInterval(revalidate, 60_000);
+    // Raycast may reuse a widget that was hidden moments ago without starting it again, so a card can't tell it was
+    // reopened. Checking often keeps it current; `shared` turns this into at most one request per 10 seconds.
+    const fromTodoist = setInterval(revalidate, 15_000);
     // Local storage is shared by the extension's widgets, so a cheap local check catches changes made in another card.
     const fromOtherCards = setInterval(async () => {
       const changed = (await LocalStorage.getItem<string>(CHANGED_KEY)) ?? "";
@@ -290,7 +286,7 @@ export function WidgetTaskActions({ task, onChange }: { task: Task; onChange: Re
   );
 }
 
-/** Undo Complete, while there is a recent one, and Refresh, shared by all three cards. */
+/** Undo Complete, while there is a recent one, Refresh and Todoist's filter guide, shared by all three cards. */
 export function CardActions({ onChange, canUndo }: { onChange: Refresh; canUndo: boolean }) {
   async function undo() {
     const entry = await readLastCompleted();
@@ -313,6 +309,7 @@ export function CardActions({ onChange, canUndo }: { onChange: Refresh; canUndo:
         shortcut={{ modifiers: ["cmd"], key: "r" }}
         onAction={onChange}
       />
+      <FilterHelpAction />
     </>
   );
 }
@@ -338,8 +335,20 @@ export function SignInAction({ onChange }: { onChange: Refresh }) {
   );
 }
 
+const FILTER_HELP_URL = "https://www.todoist.com/help/articles/introduction-to-filters-V98wIH";
+
+/** Opens the settings with the filter fields, and Todoist's filter guide. Widget settings can't hold links. */
 export function FixQueryAction() {
-  return <Action title="Fix Filter Query" icon={Icon.Gear} onAction={openCommandPreferences} />;
+  return (
+    <>
+      <Action title="Fix Filter Query" icon={Icon.Gear} onAction={openExtensionPreferences} />
+      <FilterHelpAction />
+    </>
+  );
+}
+
+export function FilterHelpAction() {
+  return <Action.OpenInBrowser title="Todoist Filter Help" icon={Icon.QuestionMarkCircle} url={FILTER_HELP_URL} />;
 }
 
 /** The rows the two list widgets share: title first, then the ⁺ mark and the time or day. */
