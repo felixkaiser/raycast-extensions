@@ -52,7 +52,7 @@ const CHANGED_KEY = "widget-tasks-changed";
  */
 const SHARED_MAX_AGE = 10_000;
 /** Today's and overdue tasks, as in Todoist's Today view, leaving out tasks assigned to others. */
-const TODAY_QUERY = "(today | overdue | deadline before: tomorrow) & !assigned to: others";
+export const TODAY_QUERY = "(today | overdue | deadline before: tomorrow) & !assigned to: others";
 const cache = new Cache({ namespace: "widgets" });
 
 function httpStatus(error: unknown) {
@@ -228,6 +228,12 @@ async function openInTodoist(appUrl: string, webUrl: string) {
 
 export const openToday = () => openInTodoist("todoist://today", "https://app.todoist.com/app/today");
 export const openUpcoming = () => openInTodoist("todoist://upcoming", "https://app.todoist.com/app/upcoming");
+/** Opens Todoist's search for a filter query, so a filtered card leads to the same tasks it shows. */
+export const openFilter = (query: string) =>
+  openInTodoist(
+    `todoist://search?query=${encodeURIComponent(query)}`,
+    `https://app.todoist.com/app/search/${encodeURIComponent(query)}`,
+  );
 
 type Refresh = () => void;
 

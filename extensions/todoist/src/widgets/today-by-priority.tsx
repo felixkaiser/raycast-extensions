@@ -1,6 +1,6 @@
 import { getPreferenceValues } from "@raycast/api";
 
-import { openToday, openUpcoming, useWidgetTasks } from "../helpers/widgets";
+import { openFilter, openToday, openUpcoming, TODAY_QUERY, useWidgetTasks } from "../helpers/widgets";
 import { TaskListCard } from "../helpers/TaskListCard";
 
 export default function TodayByPriority() {
@@ -10,7 +10,11 @@ export default function TodayByPriority() {
   return (
     <TaskListCard
       result={result}
-      open={{ title: "Open Today in Todoist", onAction: openToday }}
+      open={
+        onlyShow?.trim()
+          ? { title: "Open Filter in Todoist", onAction: () => openFilter(`(${TODAY_QUERY}) & (${onlyShow.trim()})`) }
+          : { title: "Open Today in Todoist", onAction: openToday }
+      }
       empty={{
         title: "Done for today",
         subtitle: "See what's next in Upcoming",

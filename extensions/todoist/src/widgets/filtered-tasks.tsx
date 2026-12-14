@@ -1,6 +1,6 @@
 import { getPreferenceValues } from "@raycast/api";
 
-import { openToday, useWidgetTasks } from "../helpers/widgets";
+import { openFilter, useWidgetTasks } from "../helpers/widgets";
 import { TaskListCard } from "../helpers/TaskListCard";
 
 export default function FilteredTasks() {
@@ -10,7 +10,7 @@ export default function FilteredTasks() {
   return (
     <TaskListCard
       result={result}
-      open={{ title: "Open Todoist", onAction: openToday }}
+      open={{ title: "Open Filter in Todoist", onAction: () => openFilter(filterQuery) }}
       empty={{ title: "No tasks match", subtitle: "Nothing open for this filter" }}
     />
   );
